@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>地心探險：挖礦大亨</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none; }
+        body {
+            background-color: #1a1614;
+            color: #f3e9dc;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 { margin: 0 0 15px 0; color: #f6bd60; text-shadow: 2px 2px 4px #000; font-size: 1.8rem; text-align: center; }
+        
+        /* 頂部資訊欄 */
+        .stats-bar {
+            display: flex;
+            gap: 15px;
+            background: #2b231d;
+            padding: 12px 20px;
+            border-radius: 10px;
+            border: 2px solid #5e503f;
+            margin-bottom: 15px;
+            font-size: 1rem;
+            font-weight: bold;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .stat-item span { color: #84a59d; }
+        .money span { color: #f6bd60; }
+
+        /* 商店按鈕區 */
+        .shop {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        button {
+            background: #5e503f;
+            color: #fff;
+            border: 2px solid #8a7968;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.15s;
+            font-weight: bold;
+        }
+        button:hover:not(:disabled) { background: #7f6d58; transform: translateY(-2px); }
+        button:active:not(:disabled) { transform: translateY(0); }
+        button:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn-sell { background: #2a9d8f; border-color: #48cae4; }
+        .btn-sell:hover:not(:disabled) { background: #21867a; }
+
+        /* 礦坑網格 */
+        .mine-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 46px);
+            gap: 4px;
+            background: #0f0c0b;
+            padding: 10px;
+            border-radius: 10px;
+            border: 3px solid #3d312a;
+            max-height: 550px;
+            overflow-y: auto;
+            max-width: 100%;
+        }
+        .block {
+            width: 46px;
+            height: 46px;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            position: relative;
+            font-size: 1.3rem;
+            transition: transform 0.08s;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .block:hover { filter: brightness(1.15); }
+        .block:active { transform: scale(0.92); }
+        
+        /* 方塊種類樣式 */
+        .dirt { background: #6b4423; }
+        .stone { background: #6c757d; }
+        .coal { background: #343a40; }
+        .iron { background: #8d99ae; }
+        .gold { background: #b58328; }
+        .diamond { background: #1d7874; }
+        .empty { background: #1c1816; border: none; cursor: default; }
+        .empty:hover { filter: none; }
+
+        /* 血量條 */
+        .hp-bar {
+            position: absolute;
+            bottom: 3px;
+            width: 80%;
+            height: 4px;
+            background: rgba(0,0,0,0.6);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        .hp-fill { height: 100%; background: #e63946; transition: width 0.1s; }
+        
+        /* 訊息提示 */
+        #msg { height: 24px; color: #f28482; margin-bottom: 8px; font-weight: bold; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <h1>⛏️ 地心探險：挖礦大亨</h1>
+
+    <div class="stats-bar">
+        <div class="stat-item money">💰 金幣: $<span id="money">0</span></div>
+        <div class="stat-item">🎒 背包: <span id="bag">0</span> / <span id="maxBag">10</span></div>
+        <div class="stat-item">⛏️ 鎬子威力: <span id="power">1</span></div>
+        <div class="stat-item">📏 深度: <span id="depth">0</span>m</div>
+    </div>
+
+    <div class="shop">
+        <button class="btn-sell" onclick="sellAll()">💰 賣出全部礦物 ($<span id="bagValue">0</span>)</button>
+        <button id="btnPick" onclick="upgradePickaxe()">⬆️ 升級鎬子 ($<span id="pickCost">25</span>)</button>
+        <button id="btnBag" onclick="upgradeBag()">🎒 擴充背包 ($<span id="bagCost">30</span>)</button>
+        <button onclick="resetMine()">🔄 探索新礦坑</button>
+    </div>
+
+    <div id="msg">點擊下方土塊開始挖掘！越深處礦物越稀有！</div>
+
+    <div class="mine-grid" id="mineGrid"></div>
+
+    <script>
+        let state = {
+            money: 0,
+            bag: [],
+            maxBag: 10,
+            power: 1,
+            pickCost: 25,
+            bagCost: 30,
+            maxDepth: 0
+        };
+
+        const COLS = 8;
+        const ROWS = 25;
+        let grid = [];
+
+        const BLOCK_TYPES = {
+            dirt:    { icon: '🟫', hp: 2,  value: 2,  class: 'dirt' },
+            stone:   { icon: '🪨', hp: 5,  value: 5,  class: 'stone' },
+            coal:    { icon: '⚫', hp: 8,  value: 12, class: 'coal' },
+            iron:    { icon: '🥈', hp: 14, value: 25, class: 'iron' },
+            gold:    { icon: '🪙', hp: 22, value: 55, class: 'gold' },
+            diamond: { icon: '💎', hp: 35, value: 150, class: 'diamond' }
+        };
+
+        function initMine() {
+            grid = [];
+            for (let r = 0; r < ROWS; r++) {
+                let row = [];
+                for (let c = 0; c < COLS; c++) {
+                    row.push(generateBlock(r));
+                }
+                grid.push(row);
+            }
+            renderGrid();
+            updateUI();
+        }
+
+        function generateBlock(row) {
+            let rand = Math.random() * 100;
+            let typeKey = 'dirt';
+
+            if (row < 4) {
+                typeKey = rand < 80 ? 'dirt' : 'coal';
+            } else if (row < 10) {
+                if (rand < 40) typeKey = 'dirt';
+                else if (rand < 75) typeKey = 'stone';
+                else if (rand < 92) typeKey = 'coal';
+                else typeKey = 'iron';
+            } else if (row < 18) {
+                if (rand < 35) typeKey = 'stone';
+                else if (rand < 60) typeKey = 'coal';
+                else if (rand < 85) typeKey = 'iron';
+                else if (rand < 97) typeKey = 'gold';
+                else typeKey = 'diamond';
+            } else {
+                if (rand < 25) typeKey = 'stone';
+                else if (rand < 55) typeKey = 'iron';
+                else if (rand < 85) typeKey = 'gold';
+                else typeKey = 'diamond';
+            }
+
+            const def = BLOCK_TYPES[typeKey];
+            return { type: typeKey, hp: def.hp, maxHp: def.hp, empty: false };
+        }
+
+        function renderGrid() {
+            const container = document.getElementById('mineGrid');
+            container.innerHTML = '';
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const cell = grid[r][c];
+                    const div = document.createElement('div');
+                    
+                    if (cell.empty) {
+                        div.className = 'block empty';
+                    } else {
+                        const def = BLOCK_TYPES[cell.type];
+                        div.className = `block ${def.class}`;
+                        div.innerHTML = `<span>${def.icon}</span>`;
+                        
+                        if (cell.hp < cell.maxHp) {
+                            const pct = Math.max(0, (cell.hp / cell.maxHp) * 100);
+                            div.innerHTML += `<div class="hp-bar"><div class="hp-fill" style="width:${pct}%"></div></div>`;
+                        }
+                        div.onclick = () => mineBlock(r, c);
+                    }
+                    container.appendChild(div);
+                }
+            }
+        }
+
+        function mineBlock(r, c) {
+            const cell = grid[r][c];
+            if (cell.empty) return;
+
+            if (state.bag.length >= state.maxBag) {
+                showMsg('⚠️ 背包滿了！請先點擊「賣出全部礦物」！');
+                return;
+            }
+
+            cell.hp -= state.power;
+            
+            if (cell.hp <= 0) {
+                const def = BLOCK_TYPES[cell.type];
+                state.bag.push(def.value);
+                cell.empty = true;
+                if (r + 1 > state.maxDepth) state.maxDepth = r + 1;
+                showMsg(`獲得礦物！價值 $${def.value}`);
+            }
+
+            renderGrid();
+            updateUI();
+        }
+
+        function sellAll() {
+            if (state.bag.length === 0) return;
+            const total = state.bag.reduce((a, b) => a + b, 0);
+            state.money += total;
+            state.bag = [];
+            showMsg(`🎉 賣出所有礦物，獲得 $${total}！`);
+            updateUI();
+        }
+
+        function upgradePickaxe() {
+            if (state.money >= state.pickCost) {
+                state.money -= state.pickCost;
+                state.power += 1;
+                state.pickCost = Math.floor(state.pickCost * 1.6);
+                showMsg(`⛏️ 鎬子升級！目前威力：${state.power}`);
+                updateUI();
+            }
+        }
+
+        function upgradeBag() {
+            if (state.money >= state.bagCost) {
+                state.money -= state.bagCost;
+                state.maxBag += 5;
+                state.bagCost = Math.floor(state.bagCost * 1.5);
+                showMsg(`🎒 背包擴充！上限提升至 ${state.maxBag}`);
+                updateUI();
+            }
+        }
+
+        function resetMine() {
+            initMine();
+            showMsg('🔄 已進入全新的礦坑！');
+        }
+
+        function showMsg(text) {
+            document.getElementById('msg').innerText = text;
+        }
+
+        function updateUI() {
+            document.getElementById('money').innerText = state.money;
