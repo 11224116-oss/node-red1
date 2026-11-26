@@ -1,294 +1,1821 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>地心探險：挖礦大亨</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>深淵挖礦大亨 | Deep Abyss Miner</title>
     <style>
-        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none; }
-        body {
-            background-color: #1a1614;
-            color: #f3e9dc;
+        /* =========================================
+           全域與復古像素風格 CSS 設定
+           ========================================= */
+        :root {
+            --bg-dark: #121016;
+            --panel-bg: #1e1b26;
+            --panel-border: #3d364d;
+            --accent-gold: #ffd700;
+            --accent-energy: #00e5ff;
+            --accent-bag: #ff9800;
+            --accent-danger: #ff3d00;
+            --accent-green: #00e676;
+            --text-main: #f4f4f6;
+            --text-muted: #9e97b0;
+            --font-retro: 'Courier New', Courier, 'Noto Sans TC', 'Microsoft JhengHei', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
             margin: 0;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
         }
-        h1 { margin: 0 0 15px 0; color: #f6bd60; text-shadow: 2px 2px 4px #000; font-size: 1.8rem; text-align: center; }
-        
-        /* 頂部資訊欄 */
-        .stats-bar {
-            display: flex;
-            gap: 15px;
-            background: #2b231d;
-            padding: 12px 20px;
-            border-radius: 10px;
-            border: 2px solid #5e503f;
-            margin-bottom: 15px;
-            font-size: 1rem;
-            font-weight: bold;
-            flex-wrap: wrap;
-            justify-content: center;
-        }
-        .stat-item span { color: #84a59d; }
-        .money span { color: #f6bd60; }
 
-        /* 商店按鈕區 */
-        .shop {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 15px;
-            flex-wrap: wrap;
-            justify-content: center;
-        }
-        button {
-            background: #5e503f;
-            color: #fff;
-            border: 2px solid #8a7968;
-            padding: 10px 14px;
-            border-radius: 8px;
-            font-size: 0.95rem;
-            cursor: pointer;
-            transition: all 0.15s;
-            font-weight: bold;
-        }
-        button:hover:not(:disabled) { background: #7f6d58; transform: translateY(-2px); }
-        button:active:not(:disabled) { transform: translateY(0); }
-        button:disabled { opacity: 0.45; cursor: not-allowed; }
-        .btn-sell { background: #2a9d8f; border-color: #48cae4; }
-        .btn-sell:hover:not(:disabled) { background: #21867a; }
-
-        /* 礦坑網格 */
-        .mine-grid {
-            display: grid;
-            grid-template-columns: repeat(8, 46px);
-            gap: 4px;
-            background: #0f0c0b;
-            padding: 10px;
-            border-radius: 10px;
-            border: 3px solid #3d312a;
-            max-height: 550px;
-            overflow-y: auto;
-            max-width: 100%;
-        }
-        .block {
-            width: 46px;
-            height: 46px;
-            border-radius: 6px;
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: var(--font-retro);
+            height: 100dvh;
+            width: 100vw;
+            overflow: hidden;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            cursor: pointer;
+        }
+
+        /* 遊戲主容器：響應式滿版設計 */
+        #game-wrapper {
+            width: 100%;
+            max-width: 640px;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            background-color: #181520;
+            border-left: 2px solid var(--panel-border);
+            border-right: 2px solid var(--panel-border);
             position: relative;
-            font-size: 1.3rem;
-            transition: transform 0.08s;
-            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
         }
-        .block:hover { filter: brightness(1.15); }
-        .block:active { transform: scale(0.92); }
-        
-        /* 方塊種類樣式 */
-        .dirt { background: #6b4423; }
-        .stone { background: #6c757d; }
-        .coal { background: #343a40; }
-        .iron { background: #8d99ae; }
-        .gold { background: #b58328; }
-        .diamond { background: #1d7874; }
-        .empty { background: #1c1816; border: none; cursor: default; }
-        .empty:hover { filter: none; }
 
-        /* 血量條 */
-        .hp-bar {
+        /* =========================================
+           頂部狀態列 (HUD)
+           ========================================= */
+        #hud-header {
+            background-color: var(--panel-bg);
+            border-bottom: 3px solid var(--panel-border);
+            padding: 8px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            z-index: 10;
+            flex-shrink: 0;
+        }
+
+        .hud-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .stat-pill {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--panel-border);
+            border-radius: 6px;
+            padding: 4px 8px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .gold-text { color: var(--accent-gold); text-shadow: 0 0 6px rgba(255, 215, 0, 0.4); }
+        .depth-text { color: #b39ddb; }
+        .layer-badge {
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: #2e293a;
+            color: #fff;
+            border: 1px solid #524966;
+        }
+
+        .hud-controls-mini {
+            display: flex;
+            gap: 6px;
+        }
+
+        .icon-btn {
+            background: #2b2636;
+            color: var(--text-main);
+            border: 1px solid var(--panel-border);
+            border-radius: 6px;
+            padding: 4px 8px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: transform 0.1s, background 0.15s;
+        }
+        .icon-btn:active { transform: scale(0.92); }
+        .icon-btn:hover { background: #3b344a; }
+
+        /* 能量與背包進度條 */
+        .hud-bars-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .bar-container {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--panel-border);
+            border-radius: 6px;
+            height: 22px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .bar-fill {
             position: absolute;
-            bottom: 3px;
-            width: 80%;
-            height: 4px;
-            background: rgba(0,0,0,0.6);
-            border-radius: 2px;
+            left: 0;
+            top: 0;
+            height: 100%;
+            transition: width 0.2s ease-out;
+            z-index: 1;
+        }
+
+        #energy-fill { background: linear-gradient(90deg, #00838f, #00e5ff); }
+        #bag-fill { background: linear-gradient(90deg, #e65100, #ff9800); }
+
+        .bar-label {
+            position: relative;
+            z-index: 2;
+            font-size: 11px;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px #000, -1px -1px 2px #000;
+            letter-spacing: 0.5px;
+        }
+
+        /* =========================================
+           遊戲畫布區域 (Canvas)
+           ========================================= */
+        #canvas-container {
+            flex: 1;
+            position: relative;
+            width: 100%;
+            overflow: hidden;
+            background: #0d0b12;
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+
+        /* 地表基地快速按鈕浮動提示 */
+        #surface-action-banner {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 8px;
+            z-index: 15;
+            pointer-events: auto;
+        }
+
+        .action-pill-btn {
+            background: linear-gradient(180deg, #ffca28, #ff8f00);
+            color: #1a1200;
+            font-weight: 900;
+            font-family: var(--font-retro);
+            font-size: 13px;
+            padding: 8px 14px;
+            border: 2px solid #fff3e0;
+            border-radius: 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+            cursor: pointer;
+            animation: pulseGlow 1.8s infinite;
+        }
+
+        .action-pill-btn.shop-btn {
+            background: linear-gradient(180deg, #29b6f6, #0277bd);
+            color: #fff;
+            border-color: #b3e5fc;
+            animation: none;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        /* =========================================
+           底部道具與觸控操作列
+           ========================================= */
+        #bottom-controls {
+            background-color: var(--panel-bg);
+            border-top: 3px solid var(--panel-border);
+            padding: 8px 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+            z-index: 10;
+        }
+
+        /* 消耗品與緊急返回按鈕群 */
+        .items-panel {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .item-btn {
+            background: #292436;
+            border: 2px solid #4a425e;
+            border-radius: 8px;
+            color: var(--text-main);
+            padding: 6px 8px;
+            font-family: var(--font-retro);
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 58px;
+            position: relative;
+            transition: all 0.1s;
+        }
+
+        .item-btn:active { transform: translateY(2px); }
+        .item-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .item-btn.recall-btn { border-color: #ef5350; background: #3b1e22; }
+        .item-count {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: var(--accent-gold);
+            color: #000;
+            font-size: 10px;
+            font-weight: 900;
+            padding: 1px 5px;
+            border-radius: 10px;
+            border: 1px solid #000;
+        }
+
+        /* 虛擬十字方向鍵 (D-Pad) */
+        .dpad-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 42px);
+            grid-template-rows: repeat(2, 42px);
+            gap: 4px;
+        }
+
+        .dpad-btn {
+            background: #322c42;
+            border: 2px solid #574e70;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 3px 0 #181421;
+        }
+        .dpad-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #181421;
+            background: #4b4263;
+        }
+
+        /* =========================================
+           商店與彈出視窗 (Modals)
+           ========================================= */
+        .modal-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(10, 8, 15, 0.85);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 50;
+        }
+
+        .modal-overlay.active { display: flex; }
+
+        .modal-box {
+            background: var(--panel-bg);
+            border: 3px solid var(--accent-gold);
+            border-radius: 12px;
+            width: 100%;
+            max-width: 480px;
+            max-height: 85dvh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.9);
             overflow: hidden;
         }
-        .hp-fill { height: 100%; background: #e63946; transition: width 0.1s; }
-        
-        /* 訊息提示 */
-        #msg { height: 24px; color: #f28482; margin-bottom: 8px; font-weight: bold; text-align: center; }
+
+        .modal-header {
+            background: #2a2438;
+            padding: 12px 16px;
+            border-bottom: 2px solid var(--panel-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: var(--accent-gold);
+        }
+
+        .close-btn {
+            background: #d32f2f;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .modal-body {
+            padding: 14px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .shop-section-title {
+            font-size: 13px;
+            color: #b39ddb;
+            border-bottom: 1px solid var(--panel-border);
+            padding-bottom: 4px;
+            margin-top: 4px;
+        }
+
+        .upgrade-card {
+            background: #262133;
+            border: 1px solid #433b57;
+            border-radius: 8px;
+            padding: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .upgrade-info h4 {
+            font-size: 14px;
+            color: #fff;
+            margin-bottom: 3px;
+        }
+
+        .upgrade-info p {
+            font-size: 11px;
+            color: var(--text-muted);
+            line-height: 1.3;
+        }
+
+        .buy-btn {
+            background: linear-gradient(180deg, #00e676, #00a152);
+            color: #002910;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-family: var(--font-retro);
+            font-weight: 900;
+            font-size: 12px;
+            cursor: pointer;
+            min-width: 86px;
+            text-align: center;
+            box-shadow: 0 3px 0 #005c2e;
+        }
+
+        .buy-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #005c2e; }
+        .buy-btn:disabled {
+            background: #424242;
+            color: #888;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        /* 系統訊息 Toast 提示 (取代 alert) */
+        #toast-container {
+            position: absolute;
+            top: 82px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            pointer-events: none;
+            z-index: 60;
+            width: 90%;
+        }
+
+        .toast-msg {
+            background: rgba(20, 18, 28, 0.92);
+            border: 1px solid var(--accent-gold);
+            color: #fff;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+            animation: fadeUpOut 2.2s forwards;
+        }
+
+        @keyframes fadeUpOut {
+            0% { opacity: 0; transform: translateY(10px); }
+            15% { opacity: 1; transform: translateY(0); }
+            80% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-10px); }
+        }
+
+        /* 確認重置對話框 */
+        .confirm-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 12px;
+        }
     </style>
 </head>
 <body>
 
-    <h1>⛏️ 地心探險：挖礦大亨</h1>
+<div id="game-wrapper">
+    <!-- 頂部狀態欄 -->
+    <header id="hud-header">
+        <div class="hud-top-row">
+            <div class="stat-pill">
+                <span>🪙</span>
+                <span id="ui-gold" class="gold-text">0</span>
+            </div>
+            <div class="stat-pill">
+                <span>⬇️ <span id="ui-depth" class="depth-text">0m</span></span>
+                <span id="ui-layer" class="layer-badge">地表基地</span>
+            </div>
+            <div class="hud-controls-mini">
+                <button id="btn-sound" class="icon-btn" title="音效開關">🔊</button>
+                <button id="btn-help" class="icon-btn" title="遊戲說明">❓</button>
+                <button id="btn-reset" class="icon-btn" title="重置存檔">🔄</button>
+            </div>
+        </div>
+        <div class="hud-bars-row">
+            <div class="bar-container" title="能量耗盡將會緊急傳送回地表並損失部分未出售礦石">
+                <div id="energy-fill" class="bar-fill" style="width: 100%;"></div>
+                <span id="ui-energy-text" class="bar-label">⚡ 能量: 100/100</span>
+            </div>
+            <div class="bar-container" title="背包滿載時無法繼續採集礦石，請返回地表出售">
+                <div id="bag-fill" class="bar-fill" style="width: 0%;"></div>
+                <span id="ui-bag-text" class="bar-label">🎒 背包: 0/10</span>
+            </div>
+        </div>
+    </header>
 
-    <div class="stats-bar">
-        <div class="stat-item money">💰 金幣: $<span id="money">0</span></div>
-        <div class="stat-item">🎒 背包: <span id="bag">0</span> / <span id="maxBag">10</span></div>
-        <div class="stat-item">⛏️ 鎬子威力: <span id="power">1</span></div>
-        <div class="stat-item">📏 深度: <span id="depth">0</span>m</div>
+    <!-- 遊戲主畫布區 -->
+    <main id="canvas-container">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- 地表基地快捷操作按鈕 -->
+        <div id="surface-action-banner" style="display: none;">
+            <button id="btn-sell-all" class="action-pill-btn">💰 出售礦石 (+$0)</button>
+            <button id="btn-open-shop" class="action-pill-btn shop-btn">🛠️ 裝備商店</button>
+        </div>
+
+        <!-- 訊息通知區 -->
+        <div id="toast-container"></div>
+    </main>
+
+    <!-- 底部道具與虛擬方向鍵 -->
+    <footer id="bottom-controls">
+        <div class="items-panel">
+            <button id="btn-use-dynamite" class="item-btn" title="炸毀周圍 3x3 區域 (快捷鍵: B)">
+                <span id="count-dynamite" class="item-count">0</span>
+                <span>🧨 炸彈</span>
+                <span style="font-size:9px;color:#aaa;">[B]</span>
+            </button>
+            <button id="btn-use-battery" class="item-btn" title="立即恢復 60% 能量 (快捷鍵: E)">
+                <span id="count-battery" class="item-count">0</span>
+                <span>🔋 電池</span>
+                <span style="font-size:9px;color:#aaa;">[E]</span>
+            </button>
+            <button id="btn-recall" class="item-btn recall-btn" title="消耗 15% 金幣或使用傳送器立即返回地表 (快捷鍵: R)">
+                <span>🚁 返回</span>
+                <span style="font-size:9px;color:#ff8a80;">地表</span>
+            </button>
+        </div>
+
+        <!-- 手機版/滑鼠點擊 虛擬方向鍵 -->
+        <div class="dpad-grid">
+            <div></div>
+            <button class="dpad-btn" data-dir="up">▲</button>
+            <div></div>
+            <button class="dpad-btn" data-dir="left">◀</button>
+            <button class="dpad-btn" data-dir="down">▼</button>
+            <button class="dpad-btn" data-dir="right">▶</button>
+        </div>
+    </footer>
+
+    <!-- 裝備與道具商店 Modal -->
+    <div id="shop-modal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <span class="modal-title">🛠️ 地表補給與科技研究所</span>
+                <button class="close-btn" id="close-shop">關閉</button>
+            </div>
+            <div class="modal-body" id="shop-items-container">
+                <!-- 由 JS 動態生成升級與道具列表 -->
+            </div>
+        </div>
     </div>
 
-    <div class="shop">
-        <button class="btn-sell" onclick="sellAll()">💰 賣出全部礦物 ($<span id="bagValue">0</span>)</button>
-        <button id="btnPick" onclick="upgradePickaxe()">⬆️ 升級鎬子 ($<span id="pickCost">25</span>)</button>
-        <button id="btnBag" onclick="upgradeBag()">🎒 擴充背包 ($<span id="bagCost">30</span>)</button>
-        <button onclick="resetMine()">🔄 探索新礦坑</button>
+    <!-- 遊戲說明 Modal -->
+    <div id="help-modal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <span class="modal-title">📖 挖礦大亨操作指南</span>
+                <button class="close-btn" id="close-help">知道了</button>
+            </div>
+            <div class="modal-body" style="font-size: 13px; line-height: 1.6;">
+                <p><strong>🎮 操作方式：</strong><br>
+                • <strong>電腦鍵盤：</strong>使用 <kbd>WASD</kbd> 或 <kbd>方向鍵</kbd> 移動與挖掘；<kbd>B</kbd> 放置炸彈、<kbd>E</kbd> 使用電池、<kbd>R</kbd> 緊急返回。<br>
+                • <strong>手機/滑鼠：</strong>直接<strong>點擊或滑動</strong>礦工相鄰的方塊進行挖掘，或使用右下角虛擬方向鍵。</p>
+                <p><strong>⛏️ 遊戲規則：</strong><br>
+                • 向下挖掘會消耗<strong>能量</strong>。當能量歸零時，救援隊會將你拉回地表，但會損失 <strong>30% 背包內的礦石</strong>！<br>
+                • 回到<strong>地表 (0m)</strong> 會自動免費充滿能量，並可點擊按鈕一鍵出售礦石與升級裝備。<br>
+                • 越深處的岩層越堅硬，需要升級<strong>十字鎬/鑽頭等級</strong>才能高效開採稀有寶石！</p>
+                <p><strong>💎 地層分佈：</strong><br>
+                • <strong>1m ~ 25m 表土層：</strong>泥土、銅礦、銀礦<br>
+                • <strong>26m ~ 55m 岩層：</strong>堅硬岩石、銀礦、黃金<br>
+                • <strong>56m ~ 90m 熔岩層：</strong>黑曜岩、黃金、紅寶石、鑽石<br>
+                • <strong>91m+ 水晶深淵：</strong>深淵結晶岩、鑽石、神秘星隕石</p>
+            </div>
+        </div>
     </div>
 
-    <div id="msg">點擊下方土塊開始挖掘！越深處礦物越稀有！</div>
+    <!-- 重置存檔確認 Modal -->
+    <div id="reset-modal" class="modal-overlay">
+        <div class="modal-box" style="max-width: 360px;">
+            <div class="modal-header">
+                <span class="modal-title" style="color: #ff5252;">⚠️ 重置遊戲進度</span>
+                <button class="close-btn" id="close-reset">取消</button>
+            </div>
+            <div class="modal-body" style="font-size: 13px;">
+                <p>確定要清除所有金幣、裝備等級與礦坑進度，重新開始遊戲嗎？此動作無法復原。</p>
+                <div class="confirm-actions">
+                    <button class="icon-btn" id="cancel-reset-btn">取消</button>
+                    <button class="close-btn" id="confirm-reset-btn" style="padding: 6px 14px;">確定重置</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
-    <div class="mine-grid" id="mineGrid"></div>
+<script>
+/**
+ * ============================================================================
+ * 深淵挖礦大亨 (Deep Abyss Miner) - 核心遊戲邏輯
+ * 單一 HTML 檔案架構，包含 Web Audio 合成音效、Canvas 渲染、地層生成與存檔系統
+ * ============================================================================
+ */
 
-    <script>
-        let state = {
-            money: 0,
-            bag: [],
-            maxBag: 10,
-            power: 1,
-            pickCost: 25,
-            bagCost: 30,
-            maxDepth: 0
-        };
+// ----------------------------------------------------------------------------
+// 1. Web Audio API 復古街機音效合成器 (無需外部音檔)
+// ----------------------------------------------------------------------------
+class RetroAudio {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+    }
 
-        const COLS = 8;
-        const ROWS = 25;
-        let grid = [];
-
-        const BLOCK_TYPES = {
-            dirt:    { icon: '🟫', hp: 2,  value: 2,  class: 'dirt' },
-            stone:   { icon: '🪨', hp: 5,  value: 5,  class: 'stone' },
-            coal:    { icon: '⚫', hp: 8,  value: 12, class: 'coal' },
-            iron:    { icon: '🥈', hp: 14, value: 25, class: 'iron' },
-            gold:    { icon: '🪙', hp: 22, value: 55, class: 'gold' },
-            diamond: { icon: '💎', hp: 35, value: 150, class: 'diamond' }
-        };
-
-        function initMine() {
-            grid = [];
-            for (let r = 0; r < ROWS; r++) {
-                let row = [];
-                for (let c = 0; c < COLS; c++) {
-                    row.push(generateBlock(r));
-                }
-                grid.push(row);
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+                this.ctx = new AudioCtx();
             }
-            renderGrid();
-            updateUI();
         }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
 
-        function generateBlock(row) {
-            let rand = Math.random() * 100;
-            let typeKey = 'dirt';
+    playTone(freq, type, duration, vol = 0.15, slideFreq = null) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
 
-            if (row < 4) {
-                typeKey = rand < 80 ? 'dirt' : 'coal';
-            } else if (row < 10) {
-                if (rand < 40) typeKey = 'dirt';
-                else if (rand < 75) typeKey = 'stone';
-                else if (rand < 92) typeKey = 'coal';
-                else typeKey = 'iron';
-            } else if (row < 18) {
-                if (rand < 35) typeKey = 'stone';
-                else if (rand < 60) typeKey = 'coal';
-                else if (rand < 85) typeKey = 'iron';
-                else if (rand < 97) typeKey = 'gold';
-                else typeKey = 'diamond';
+        try {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+            if (slideFreq) {
+                osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+            }
+
+            gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + duration);
+        } catch (e) {
+            // 忽略瀏覽器自動播放限制錯誤
+        }
+    }
+
+    playDig(hard = false) {
+        if (hard) {
+            // 敲擊硬岩石的金屬清脆聲
+            this.playTone(420, 'square', 0.08, 0.12, 180);
+        } else {
+            // 挖掘泥土的低沉聲
+            this.playTone(160, 'triangle', 0.09, 0.18, 65);
+        }
+    }
+
+    playBreak() {
+        this.playTone(120, 'sawtooth', 0.14, 0.2, 40);
+    }
+
+    playOre(rarity = 1) {
+        const base = 520 + rarity * 110;
+        this.playTone(base, 'sine', 0.1, 0.18);
+        setTimeout(() => this.playTone(base * 1.25, 'sine', 0.18, 0.18), 60);
+    }
+
+    playCoin() {
+        this.playTone(987.77, 'square', 0.08, 0.12); // B5
+        setTimeout(() => this.playTone(1318.51, 'square', 0.22, 0.12), 70); // E6
+    }
+
+    playUpgrade() {
+        const notes = [440, 554, 659, 880];
+        notes.forEach((n, i) => {
+            setTimeout(() => this.playTone(n, 'square', 0.12, 0.12), i * 65);
+        });
+    }
+
+    playExplosion() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+            const bufferSize = this.ctx.sampleRate * 0.4;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(600, this.ctx.currentTime);
+            filter.frequency.exponentialRampToValueAtTime(60, this.ctx.currentTime + 0.4);
+
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.35, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.4);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            noise.start();
+        } catch (e) {}
+    }
+
+    playError() {
+        this.playTone(150, 'sawtooth', 0.18, 0.15, 110);
+    }
+}
+
+const sfx = new RetroAudio();
+
+// ----------------------------------------------------------------------------
+// 2. 遊戲常數與方塊/礦物定義
+// ----------------------------------------------------------------------------
+const GRID_COLS = 13;       // 礦坑寬度 (格數)
+const MAX_DEPTH = 150;      // 最大深度 (層數)
+const SAVE_KEY = 'deep_abyss_miner_save_v1';
+
+// 方塊類型定義
+const BLOCK_TYPES = {
+    EMPTY:   { id: 0, name: '空氣', hp: 0, color: '#14111c', value: 0, isOre: false },
+    DIRT:    { id: 1, name: '表層泥土', hp: 1, color: '#6d4c41', accent: '#5d4037', value: 0, isOre: false },
+    STONE:   { id: 2, name: '堅硬岩石', hp: 3, color: '#546e7a', accent: '#37474f', value: 0, isOre: false },
+    OBSIDIAN:{ id: 3, name: '熔岩黑曜石', hp: 6, color: '#311b92', accent: '#bf360c', value: 0, isOre: false },
+    ABYSS:   { id: 4, name: '深淵結晶岩', hp: 10, color: '#1a237e', accent: '#00b0ff', value: 0, isOre: false },
+
+    // 礦石類
+    COPPER:  { id: 10, name: '銅礦', hp: 2, color: '#6d4c41', oreColor: '#ff7043', value: 15, rarity: 1, isOre: true },
+    SILVER:  { id: 11, name: '銀礦', hp: 3, color: '#546e7a', oreColor: '#e0f7fa', value: 35, rarity: 2, isOre: true },
+    GOLD:    { id: 12, name: '黃金', hp: 4, color: '#546e7a', oreColor: '#ffd700', value: 80, rarity: 3, isOre: true },
+    RUBY:    { id: 13, name: '紅寶石', hp: 6, color: '#311b92', oreColor: '#ff1744', value: 180, rarity: 4, isOre: true },
+    DIAMOND: { id: 14, name: '鑽石', hp: 8, color: '#1a237e', oreColor: '#00e5ff', value: 400, rarity: 5, isOre: true },
+    STARDUST:{ id: 15, name: '神秘星隕石', hp: 11, color: '#1a237e', oreColor: '#ea80fc', value: 950, rarity: 6, isOre: true },
+    BEDROCK: { id: 99, name: '地心基岩', hp: 999999, color: '#09080c', accent: '#000000', value: 0, isOre: false }
+};
+
+// 根據 ID 快速查找方塊設定
+const BLOCK_BY_ID = {};
+Object.values(BLOCK_TYPES).forEach(b => BLOCK_BY_ID[b.id] = b);
+
+// 升級項目設定
+const UPGRADE_CONFIG = {
+    pickaxe: {
+        name: '⛏️ 十字鎬 / 雷射鑽頭',
+        desc: '提升每次挖掘破壞力，更快擊碎深層岩石',
+        maxLevel: 10,
+        baseCost: 50,
+        costMult: 1.75,
+        getValue: (lvl) => `破壞力 ${lvl} 點`
+    },
+    energy: {
+        name: '⚡ 高能電池核心',
+        desc: '大幅提升最大能量上限，探索更深處',
+        maxLevel: 10,
+        baseCost: 40,
+        costMult: 1.65,
+        getValue: (lvl) => `上限 ${100 + (lvl - 1) * 45}`
+    },
+    bag: {
+        name: '🎒 空間壓縮背包',
+        desc: '增加單趟可攜帶的礦石數量上限',
+        maxLevel: 10,
+        baseCost: 45,
+        costMult: 1.7,
+        getValue: (lvl) => `容量 ${10 + (lvl - 1) * 6} 個`
+    },
+    radar: {
+        name: '📡 礦脈探測雷達',
+        desc: '提高稀有寶石發現機率，並透視周圍隱藏礦石',
+        maxLevel: 8,
+        baseCost: 80,
+        costMult: 1.85,
+        getValue: (lvl) => `透視半徑 ${lvl + 1} 格 / 幸運 +${(lvl - 1) * 12}%`
+    }
+};
+
+// ----------------------------------------------------------------------------
+// 3. 遊戲狀態管理
+// ----------------------------------------------------------------------------
+let state = {
+    gold: 30,
+    maxDepthReached: 0,
+    upgrades: {
+        pickaxe: 1,
+        energy: 1,
+        bag: 1,
+        radar: 1
+    },
+    items: {
+        dynamite: 2,
+        battery: 1
+    },
+    player: {
+        x: Math.floor(GRID_COLS / 2),
+        y: 0, // y = 0 為地表，y >= 1 為地底深度
+        energy: 100,
+        bag: [], // 儲存礦石 ID 陣列
+        facing: 'down',
+        swingAnim: 0
+    },
+    grid: [], // 2D 陣列 [y][x] = { id, hp, maxHp }
+    worldSeed: Date.now()
+};
+
+// 視覺特效陣列
+let particles = [];
+let floatingTexts = [];
+let screenShake = 0;
+
+// ----------------------------------------------------------------------------
+// 4. 礦坑世界生成與存檔系統
+// ----------------------------------------------------------------------------
+function getMaxEnergy() {
+    return 100 + (state.upgrades.energy - 1) * 45;
+}
+
+function getMaxBag() {
+    return 10 + (state.upgrades.bag - 1) * 6;
+}
+
+function getPickaxePower() {
+    return state.upgrades.pickaxe;
+}
+
+function generateMineGrid() {
+    const grid = [];
+    const luckBonus = (state.upgrades.radar - 1) * 0.015;
+
+    for (let y = 0; y <= MAX_DEPTH; y++) {
+        const row = [];
+        for (let x = 0; x < GRID_COLS; x++) {
+            // y = 0 為地表空氣層
+            if (y === 0) {
+                row.push({ id: BLOCK_TYPES.EMPTY.id, hp: 0, maxHp: 0 });
+                continue;
+            }
+            // 最底層為不可破壞基岩
+            if (y === MAX_DEPTH) {
+                row.push({ id: BLOCK_TYPES.BEDROCK.id, hp: 999999, maxHp: 999999 });
+                continue;
+            }
+
+            const r = Math.random();
+            let blockType = BLOCK_TYPES.DIRT;
+
+            // 根據深度決定基礎岩層與礦物機率
+            if (y <= 25) {
+                // 【表土層 1m - 25m】
+                if (r < 0.14 + luckBonus) blockType = BLOCK_TYPES.COPPER;
+                else if (r < 0.19 + luckBonus && y > 8) blockType = BLOCK_TYPES.SILVER;
+                else if (r < 0.32 && y > 12) blockType = BLOCK_TYPES.STONE;
+                else blockType = BLOCK_TYPES.DIRT;
+            } else if (y <= 55) {
+                // 【岩層 26m - 55m】
+                if (r < 0.08 + luckBonus) blockType = BLOCK_TYPES.GOLD;
+                else if (r < 0.20 + luckBonus) blockType = BLOCK_TYPES.SILVER;
+                else if (r < 0.27) blockType = BLOCK_TYPES.COPPER;
+                else if (r < 0.85) blockType = BLOCK_TYPES.STONE;
+                else blockType = BLOCK_TYPES.DIRT;
+            } else if (y <= 90) {
+                // 【熔岩層 56m - 90m】
+                if (r < 0.04 + luckBonus) blockType = BLOCK_TYPES.DIAMOND;
+                else if (r < 0.13 + luckBonus) blockType = BLOCK_TYPES.RUBY;
+                else if (r < 0.24 + luckBonus) blockType = BLOCK_TYPES.GOLD;
+                else if (r < 0.78) blockType = BLOCK_TYPES.OBSIDIAN;
+                else blockType = BLOCK_TYPES.STONE;
             } else {
-                if (rand < 25) typeKey = 'stone';
-                else if (rand < 55) typeKey = 'iron';
-                else if (rand < 85) typeKey = 'gold';
-                else typeKey = 'diamond';
+                // 【水晶深淵 91m+】
+                if (r < 0.045 + luckBonus) blockType = BLOCK_TYPES.STARDUST;
+                else if (r < 0.14 + luckBonus) blockType = BLOCK_TYPES.DIAMOND;
+                else if (r < 0.25 + luckBonus) blockType = BLOCK_TYPES.RUBY;
+                else if (r < 0.82) blockType = BLOCK_TYPES.ABYSS;
+                else blockType = BLOCK_TYPES.OBSIDIAN;
             }
 
-            const def = BLOCK_TYPES[typeKey];
-            return { type: typeKey, hp: def.hp, maxHp: def.hp, empty: false };
+            row.push({
+                id: blockType.id,
+                hp: blockType.hp,
+                maxHp: blockType.hp
+            });
+        }
+        grid.push(row);
+    }
+    return grid;
+}
+
+function saveGame() {
+    try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    } catch (e) {
+        console.warn('無法寫入 LocalStorage', e);
+    }
+}
+
+function loadGame() {
+    try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.grid && parsed.grid.length > 0) {
+                state = Object.assign(state, parsed);
+                return true;
+            }
+        }
+    } catch (e) {
+        console.warn('讀取存檔失敗，建立新遊戲', e);
+    }
+    return false;
+}
+
+function initNewGame() {
+    state = {
+        gold: 30,
+        maxDepthReached: 0,
+        upgrades: { pickaxe: 1, energy: 1, bag: 1, radar: 1 },
+        items: { dynamite: 2, battery: 1 },
+        player: {
+            x: Math.floor(GRID_COLS / 2),
+            y: 0,
+            energy: 100,
+            bag: [],
+            facing: 'down',
+            swingAnim: 0
+        },
+        grid: generateMineGrid(),
+        worldSeed: Date.now()
+    };
+    saveGame();
+}
+
+// ----------------------------------------------------------------------------
+// 5. 核心玩法：移動、挖掘、道具與地表交互
+// ----------------------------------------------------------------------------
+function showToast(text) {
+    const container = document.getElementById('toast-container');
+    const el = document.createElement('div');
+    el.className = 'toast-msg';
+    el.textContent = text;
+    container.appendChild(el);
+    setTimeout(() => {
+        if (el.parentNode) el.parentNode.removeChild(el);
+    }, 2200);
+}
+
+function spawnParticles(gridX, gridY, color, count = 8) {
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x: gridX + 0.5,
+            y: gridY + 0.5,
+            vx: (Math.random() - 0.5) * 0.28,
+            vy: (Math.random() - 0.8) * 0.28,
+            size: Math.random() * 4 + 2,
+            color: color,
+            life: 1.0
+        });
+    }
+}
+
+function spawnFloatingText(gridX, gridY, text, color = '#ffd700') {
+    floatingTexts.push({
+        x: gridX + 0.5,
+        y: gridY + 0.2,
+        text: text,
+        color: color,
+        life: 1.0
+    });
+}
+
+function getLayerInfo(depth) {
+    if (depth === 0) return { name: '☀️ 地表基地', color: '#4fc3f7' };
+    if (depth <= 25) return { name: '🟤 表土層', color: '#a1887f' };
+    if (depth <= 55) return { name: '🪨 堅硬岩層', color: '#90a4ae' };
+    if (depth <= 90) return { name: '🌋 熔岩深層', color: '#ff7043' };
+    return { name: '🔮 水晶深淵', color: '#ea80fc' };
+}
+
+// 嘗試移動或挖掘目標格子
+function moveOrDig(dx, dy) {
+    sfx.init();
+    const p = state.player;
+    const nx = p.x + dx;
+    const ny = p.y + dy;
+
+    // 更新朝向
+    if (dx < 0) p.facing = 'left';
+    else if (dx > 0) p.facing = 'right';
+    else if (dy < 0) p.facing = 'up';
+    else if (dy > 0) p.facing = 'down';
+
+    // 邊界檢查
+    if (nx < 0 || nx >= GRID_COLS || ny < 0 || ny > MAX_DEPTH) {
+        return;
+    }
+
+    const targetCell = state.grid[ny][nx];
+    const blockDef = BLOCK_BY_ID[targetCell.id];
+
+    // 情況 A：目標是空氣 (直接移動)
+    if (targetCell.id === BLOCK_TYPES.EMPTY.id) {
+        // 向上飛行/攀爬消耗微量能量 (地表 y=0 不消耗)
+        if (ny > 0 && dy < 0) {
+            if (!consumeEnergy(0.5)) return;
+        }
+        p.x = nx;
+        p.y = ny;
+
+        if (p.y > state.maxDepthReached) {
+            state.maxDepthReached = p.y;
         }
 
-        function renderGrid() {
-            const container = document.getElementById('mineGrid');
-            container.innerHTML = '';
+        // 回到地表自動回滿能量
+        if (p.y === 0) {
+            const maxE = getMaxEnergy();
+            if (p.energy < maxE) {
+                p.energy = maxE;
+                showToast('⚡ 已返回地表基地，能量完全恢復！');
+            }
+        }
+        updateHUD();
+        saveGame();
+        return;
+    }
 
-            for (let r = 0; r < ROWS; r++) {
-                for (let c = 0; c < COLS; c++) {
-                    const cell = grid[r][c];
-                    const div = document.createElement('div');
-                    
-                    if (cell.empty) {
-                        div.className = 'block empty';
-                    } else {
-                        const def = BLOCK_TYPES[cell.type];
-                        div.className = `block ${def.class}`;
-                        div.innerHTML = `<span>${def.icon}</span>`;
-                        
-                        if (cell.hp < cell.maxHp) {
-                            const pct = Math.max(0, (cell.hp / cell.maxHp) * 100);
-                            div.innerHTML += `<div class="hp-bar"><div class="hp-fill" style="width:${pct}%"></div></div>`;
-                        }
-                        div.onclick = () => mineBlock(r, c);
+    // 情況 B：地心基岩不可破壞
+    if (targetCell.id === BLOCK_TYPES.BEDROCK.id) {
+        sfx.playError();
+        showToast('⛔ 無法破壞地心基岩！');
+        return;
+    }
+
+    // 情況 C：挖掘方塊
+    // 檢查能量是否足夠 (每次揮鎬消耗 1 點能量)
+    if (!consumeEnergy(1)) return;
+
+    p.swingAnim = 1.0;
+    const power = getPickaxePower();
+    targetCell.hp -= power;
+
+    if (targetCell.hp > 0) {
+        // 尚未擊碎方塊
+        sfx.playDig(blockDef.hp >= 3);
+        spawnParticles(nx, ny, blockDef.oreColor || blockDef.color, 5);
+        screenShake = 2;
+    } else {
+        // 成功擊碎方塊！
+        sfx.playBreak();
+        spawnParticles(nx, ny, blockDef.oreColor || blockDef.color, 12);
+        screenShake = blockDef.isOre ? 5 : 3;
+
+        // 如果是礦石，嘗試放入背包
+        if (blockDef.isOre) {
+            const maxBag = getMaxBag();
+            if (p.bag.length < maxBag) {
+                p.bag.push(blockDef.id);
+                sfx.playOre(blockDef.rarity);
+                spawnFloatingText(nx, ny, `+1 ${blockDef.name}`, blockDef.oreColor);
+                if (blockDef.rarity >= 4) {
+                    screenShake = 8;
+                    showToast(`✨ 發現稀有寶石：【${blockDef.name}】！`);
+                }
+            } else {
+                sfx.playError();
+                spawnFloatingText(nx, ny, '背包已滿！', '#ff5252');
+                showToast('🎒 背包已滿！礦石無法拾取，請返回地表出售！');
+            }
+        }
+
+        // 將方塊變為空氣，並移動過去
+        state.grid[ny][nx] = { id: BLOCK_TYPES.EMPTY.id, hp: 0, maxHp: 0 };
+        p.x = nx;
+        p.y = ny;
+        if (p.y > state.maxDepthReached) {
+            state.maxDepthReached = p.y;
+        }
+    }
+
+    updateHUD();
+    saveGame();
+}
+
+// 消耗能量並檢查是否耗盡
+function consumeEnergy(amount) {
+    const p = state.player;
+    if (p.y === 0) return true; // 地表不耗能
+
+    p.energy = Math.max(0, p.energy - amount);
+    if (p.energy <= 0) {
+        handleEnergyDepleted();
+        return false;
+    }
+    return true;
+}
+
+// 能量耗盡：緊急救援回地表
+function handleEnergyDepleted() {
+    sfx.playError();
+    screenShake = 10;
+    const p = state.player;
+    const lostCount = Math.floor(p.bag.length * 0.3);
+    if (lostCount > 0) {
+        p.bag.splice(0, lostCount);
+    }
+    p.x = Math.floor(GRID_COLS / 2);
+    p.y = 0;
+    p.energy = getMaxEnergy();
+    updateHUD();
+    saveGame();
+    showToast(`🚨 能量耗盡！緊急救援隊將你送回地表 (遺失 ${lostCount} 個礦石)`);
+}
+
+// 出售背包內所有礦石
+function sellAllOres() {
+    const p = state.player;
+    if (p.bag.length === 0) {
+        sfx.playError();
+        showToast('🎒 背包裡沒有礦石可以出售！');
+        return;
+    }
+
+    let totalValue = 0;
+    p.bag.forEach(id => {
+        const def = BLOCK_BY_ID[id];
+        if (def) totalValue += def.value;
+    });
+
+    const count = p.bag.length;
+    p.bag = [];
+    state.gold += totalValue;
+
+    sfx.playCoin();
+    spawnFloatingText(p.x, p.y, `+$${totalValue}`, '#ffd700');
+    showToast(`💰 出售了 ${count} 個礦石，獲得 $${totalValue} 金幣！`);
+    updateHUD();
+    saveGame();
+}
+
+// 使用道具：炸彈 (清除 3x3 區域並自動採集礦石)
+function useDynamite() {
+    const p = state.player;
+    if (p.y === 0) {
+        sfx.playError();
+        showToast('⚠️ 不能在地表基地使用炸彈！');
+        return;
+    }
+    if (state.items.dynamite <= 0) {
+        sfx.playError();
+        showToast('🧨 沒有炸彈了！請回地表商店購買。');
+        return;
+    }
+
+    state.items.dynamite--;
+    sfx.playExplosion();
+    screenShake = 14;
+
+    let collected = 0;
+    for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+            const tx = p.x + dx;
+            const ty = p.y + dy;
+            if (tx >= 0 && tx < GRID_COLS && ty >= 1 && ty < MAX_DEPTH) {
+                const cell = state.grid[ty][tx];
+                if (cell.id !== BLOCK_TYPES.EMPTY.id && cell.id !== BLOCK_TYPES.BEDROCK.id) {
+                    const def = BLOCK_BY_ID[cell.id];
+                    spawnParticles(tx, ty, def.oreColor || def.color, 10);
+                    if (def.isOre && p.bag.length < getMaxBag()) {
+                        p.bag.push(def.id);
+                        collected++;
                     }
-                    container.appendChild(div);
+                    state.grid[ty][tx] = { id: BLOCK_TYPES.EMPTY.id, hp: 0, maxHp: 0 };
                 }
             }
         }
+    }
 
-        function mineBlock(r, c) {
-            const cell = grid[r][c];
-            if (cell.empty) return;
+    spawnFloatingText(p.x, p.y, '💥 BOOM!', '#ff3d00');
+    showToast(`🧨 炸彈引爆！炸開周圍岩壁${collected > 0 ? `並自動收集 ${collected} 個礦石` : ''}！`);
+    updateHUD();
+    saveGame();
+}
 
-            if (state.bag.length >= state.maxBag) {
-                showMsg('⚠️ 背包滿了！請先點擊「賣出全部礦物」！');
-                return;
+// 使用道具：隨身電池
+function useBattery() {
+    const p = state.player;
+    const maxE = getMaxEnergy();
+    if (p.energy >= maxE) {
+        sfx.playError();
+        showToast('⚡ 目前能量已是滿格狀態！');
+        return;
+    }
+    if (state.items.battery <= 0) {
+        sfx.playError();
+        showToast('🔋 沒有隨身電池了！請回地表商店購買。');
+        return;
+    }
+
+    state.items.battery--;
+    const restore = Math.ceil(maxE * 0.6);
+    p.energy = Math.min(maxE, p.energy + restore);
+    sfx.playUpgrade();
+    spawnFloatingText(p.x, p.y, `+${restore}⚡`, '#00e5ff');
+    showToast(`🔋 使用隨身電池，恢復了 ${restore} 點能量！`);
+    updateHUD();
+    saveGame();
+}
+
+// 緊急返回地表按鈕
+function emergencyRecall() {
+    const p = state.player;
+    if (p.y === 0) {
+        showToast('☀️ 你已經在地表基地了！');
+        return;
+    }
+    const fee = Math.min(state.gold, Math.floor(15 + p.y * 0.5));
+    state.gold -= fee;
+    p.x = Math.floor(GRID_COLS / 2);
+    p.y = 0;
+    p.energy = getMaxEnergy();
+    sfx.playUpgrade();
+    showToast(`🚁 呼叫直升機返回地表！(支付救援費 $${fee})`);
+    updateHUD();
+    saveGame();
+}
+
+// ----------------------------------------------------------------------------
+// 6. UI 更新與商店渲染
+// ----------------------------------------------------------------------------
+function updateHUD() {
+    const p = state.player;
+    const maxE = getMaxEnergy();
+    const maxB = getMaxBag();
+
+    document.getElementById('ui-gold').textContent = state.gold.toLocaleString();
+    document.getElementById('ui-depth').textContent = `${p.y}m`;
+
+    const layer = getLayerInfo(p.y);
+    const layerBadge = document.getElementById('ui-layer');
+    layerBadge.textContent = layer.name;
+    layerBadge.style.borderColor = layer.color;
+    layerBadge.style.color = layer.color;
+
+    // 能量條
+    const ePct = Math.max(0, Math.min(100, (p.energy / maxE) * 100));
+    const eFill = document.getElementById('energy-fill');
+    eFill.style.width = `${ePct}%`;
+    eFill.style.background = ePct < 25
+        ? 'linear-gradient(90deg, #b71c1c, #ff5252)'
+        : 'linear-gradient(90deg, #00838f, #00e5ff)';
+    document.getElementById('ui-energy-text').textContent = `⚡ 能量: ${Math.ceil(p.energy)}/${maxE}`;
+
+    // 背包條
+    const bPct = Math.max(0, Math.min(100, (p.bag.length / maxB) * 100));
+    const bFill = document.getElementById('bag-fill');
+    bFill.style.width = `${bPct}%`;
+    bFill.style.background = bPct >= 100
+        ? 'linear-gradient(90deg, #d84315, #ff3d00)'
+        : 'linear-gradient(90deg, #e65100, #ff9800)';
+    document.getElementById('ui-bag-text').textContent = `🎒 背包: ${p.bag.length}/${maxB}`;
+
+    // 道具數量
+    document.getElementById('count-dynamite').textContent = state.items.dynamite;
+    document.getElementById('count-battery').textContent = state.items.battery;
+
+    // 地表快捷按鈕顯示控制
+    const banner = document.getElementById('surface-action-banner');
+    if (p.y === 0) {
+        banner.style.display = 'flex';
+        let bagVal = 0;
+        p.bag.forEach(id => {
+            if (BLOCK_BY_ID[id]) bagVal += BLOCK_BY_ID[id].value;
+        });
+        const sellBtn = document.getElementById('btn-sell-all');
+        sellBtn.textContent = bagVal > 0 ? `💰 出售礦石 (+$${bagVal})` : `💰 背包空空`;
+        sellBtn.style.opacity = bagVal > 0 ? '1' : '0.7';
+    } else {
+        banner.style.display = 'none';
+    }
+}
+
+function renderShop() {
+    const container = document.getElementById('shop-items-container');
+    container.innerHTML = '';
+
+    // 1. 裝備升級區
+    const sec1 = document.createElement('div');
+    sec1.className = 'shop-section-title';
+    sec1.textContent = '🔧 核心裝備升級';
+    container.appendChild(sec1);
+
+    Object.entries(UPGRADE_CONFIG).forEach(([key, cfg]) => {
+        const curLvl = state.upgrades[key];
+        const isMax = curLvl >= cfg.maxLevel;
+        const cost = Math.floor(cfg.baseCost * Math.pow(cfg.costMult, curLvl - 1));
+
+        const card = document.createElement('div');
+        card.className = 'upgrade-card';
+        card.innerHTML = `
+            <div class="upgrade-info">
+                <h4>${cfg.name} <span style="color:#ffd700;font-size:12px;">Lv.${curLvl}/${cfg.maxLevel}</span></h4>
+                <p>${cfg.desc}</p>
+                <p style="color:#4fc3f7;margin-top:2px;">目前效果：${cfg.getValue(curLvl)}</p>
+            </div>
+            <button class="buy-btn" ${isMax || state.gold < cost ? 'disabled' : ''} data-upgrade="${key}">
+                ${isMax ? '已滿級' : `$${cost}`}
+            </button>
+        `;
+        container.appendChild(card);
+    });
+
+    // 2. 消耗品補給區
+    const sec2 = document.createElement('div');
+    sec2.className = 'shop-section-title';
+    sec2.textContent = '🎒 探險消耗品補給';
+    container.appendChild(sec2);
+
+    const consumables = [
+        {
+            id: 'dynamite',
+            name: '🧨 高爆工程炸彈',
+            desc: `炸毀周圍 3x3 岩石並自動採集範圍內礦石 (持有: ${state.items.dynamite})`,
+            cost: 60
+        },
+        {
+            id: 'battery',
+            name: '🔋 隨身備用電池',
+            desc: `在深淵中隨時恢復 60% 最大能量 (持有: ${state.items.battery})`,
+            cost: 45
+        }
+    ];
+
+    consumables.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'upgrade-card';
+        card.innerHTML = `
+            <div class="upgrade-info">
+                <h4>${item.name}</h4>
+                <p>${item.desc}</p>
+            </div>
+            <button class="buy-btn" ${state.gold < item.cost ? 'disabled' : ''} data-item="${item.id}" data-cost="${item.cost}">
+                $${item.cost}
+            </button>
+        `;
+        container.appendChild(card);
+    });
+
+    // 綁定購買按鈕事件
+    container.querySelectorAll('button[data-upgrade]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-upgrade');
+            const cfg = UPGRADE_CONFIG[key];
+            const curLvl = state.upgrades[key];
+            const cost = Math.floor(cfg.baseCost * Math.pow(cfg.costMult, curLvl - 1));
+            if (curLvl < cfg.maxLevel && state.gold >= cost) {
+                state.gold -= cost;
+                state.upgrades[key]++;
+                // 若升級能量核心，順便補滿能量
+                if (key === 'energy') state.player.energy = getMaxEnergy();
+                sfx.playUpgrade();
+                showToast(`🎉 ${cfg.name} 升級至 Lv.${state.upgrades[key]}！`);
+                updateHUD();
+                renderShop();
+                saveGame();
+            }
+        });
+    });
+
+    container.querySelectorAll('button[data-item]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-item');
+            const cost = parseInt(btn.getAttribute('data-cost'), 10);
+            if (state.gold >= cost) {
+                state.gold -= cost;
+                state.items[id]++;
+                sfx.playCoin();
+                showToast(`🛒 購買成功！獲得 1 個${id === 'dynamite' ? '高爆炸彈' : '隨身電池'}`);
+                updateHUD();
+                renderShop();
+                saveGame();
+            }
+        });
+    });
+}
+
+// ----------------------------------------------------------------------------
+// 7. Canvas 遊戲畫面渲染引擎 (響應式自適應尺寸)
+// ----------------------------------------------------------------------------
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let tileSize = 40;
+let cameraY = 0;
+
+function resizeCanvas() {
+    const container = document.getElementById('canvas-container');
+    const rect = container.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // 根據畫布寬度動態計算每格大小，確保 13 格完整呈現
+    tileSize = rect.width / GRID_COLS;
+}
+
+window.addEventListener('resize', resizeCanvas);
+
+function drawPixelMiner(cx, cy, size, facing, swing) {
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // 身體 (工程服)
+    ctx.fillStyle = '#ff9800';
+    ctx.fillRect(-size * 0.28, -size * 0.1, size * 0.56, size * 0.42);
+
+    // 頭部
+    ctx.fillStyle = '#ffccbc';
+    ctx.fillRect(-size * 0.22, -size * 0.36, size * 0.44, size * 0.28);
+
+    // 礦工安全帽
+    ctx.fillStyle = '#ffd700';
+    ctx.fillRect(-size * 0.26, -size * 0.44, size * 0.52, size * 0.14);
+
+    // 頭燈光束
+    const dirX = facing === 'left' ? -1 : (facing === 'right' ? 1 : 0);
+    const dirY = facing === 'up' ? -1 : (facing === 'down' ? 1 : 0);
+    ctx.fillStyle = '#fff59d';
+    ctx.fillRect(dirX * size * 0.18 - 3, -size * 0.38, 6, 6);
+
+    // 頭燈扇形照明光暈
+    const grad = ctx.createRadialGradient(0, -size * 0.2, 2, dirX * size * 1.2, dirY * size * 1.2, size * 2.2);
+    grad.addColorStop(0, 'rgba(255, 249, 196, 0.28)');
+    grad.addColorStop(1, 'rgba(255, 249, 196, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(dirX * size * 0.8, dirY * size * 0.8, size * 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 手持十字鎬/鑽頭
+    ctx.save();
+    const swingAngle = swing > 0 ? Math.sin(swing * Math.PI) * 0.9 : 0;
+    ctx.rotate((facing === 'left' ? -1 : 1) * swingAngle);
+    ctx.fillStyle = state.upgrades.pickaxe >= 5 ? '#00e5ff' : '#cfd8dc';
+    const toolX = facing === 'left' ? -size * 0.38 : size * 0.22;
+    ctx.fillRect(toolX, -size * 0.15, size * 0.18, size * 0.32);
+    ctx.restore();
+
+    ctx.restore();
+}
+
+function renderLoop() {
+    const viewW = canvas.width / (window.devicePixelRatio || 1);
+    const viewH = canvas.height / (window.devicePixelRatio || 1);
+
+    ctx.clearRect(0, 0, viewW, viewH);
+
+    // 平滑攝影機跟隨玩家 Y 軸
+    const targetCamY = Math.max(0, (state.player.y + 0.5) * tileSize - viewH * 0.42);
+    cameraY += (targetCamY - cameraY) * 0.15;
+
+    ctx.save();
+    // 螢幕震動特效
+    if (screenShake > 0.2) {
+        const sx = (Math.random() - 0.5) * screenShake;
+        const sy = (Math.random() - 0.5) * screenShake;
+        ctx.translate(sx, sy);
+        screenShake *= 0.85;
+    } else {
+        screenShake = 0;
+    }
+
+    ctx.translate(0, -cameraY);
+
+    // 繪製地表天空與基地建築 (y = 0)
+    if (cameraY < tileSize * 2.5) {
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, tileSize);
+        skyGrad.addColorStop(0, '#1a237e');
+        skyGrad.addColorStop(1, '#283593');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, viewW, tileSize);
+
+        // 地表草皮線
+        ctx.fillStyle = '#43a047';
+        ctx.fillRect(0, tileSize - 5, viewW, 5);
+
+        // 商店小屋圖示 (左側)
+        ctx.fillStyle = '#5d4037';
+        ctx.fillRect(tileSize * 1.2, tileSize * 0.25, tileSize * 2.2, tileSize * 0.75 - 5);
+        ctx.fillStyle = '#e53935';
+        ctx.beginPath();
+        ctx.moveTo(tileSize * 1.0, tileSize * 0.25);
+        ctx.lineTo(tileSize * 2.3, tileSize * 0.05);
+        ctx.lineTo(tileSize * 3.6, tileSize * 0.25);
+        ctx.fill();
+        ctx.fillStyle = '#ffd700';
+        ctx.font = `bold ${Math.max(10, tileSize * 0.24)}px monospace`;
+        ctx.textAlign = 'center';
+        ctx.fillText('SHOP', tileSize * 2.3, tileSize * 0.65);
+
+        // 礦石收購站 (右側)
+        ctx.fillStyle = '#37474f';
+        ctx.fillRect(tileSize * 9.5, tileSize * 0.3, tileSize * 2.2, tileSize * 0.7 - 5);
+        ctx.fillStyle = '#00e676';
+        ctx.fillText('SELL', tileSize * 10.6, tileSize * 0.68);
+    }
+
+    // 計算可視範圍內的列數以優化效能
+    const startRow = Math.max(1, Math.floor(cameraY / tileSize));
+    const endRow = Math.min(MAX_DEPTH, Math.ceil((cameraY + viewH) / tileSize) + 1);
+    const radarRadius = state.upgrades.radar + 1;
+
+    for (let y = startRow; y <= endRow; y++) {
+        for (let x = 0; x < GRID_COLS; x++) {
+            const cell = state.grid[y][x];
+            const px = x * tileSize;
+            const py = y * tileSize;
+
+            if (cell.id === BLOCK_TYPES.EMPTY.id) {
+                // 已挖掘的礦道背景
+                ctx.fillStyle = '#14111c';
+                ctx.fillRect(px, py, tileSize + 0.5, tileSize + 0.5);
+                // 淡淡的支撐木柱網格感
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+                ctx.strokeRect(px, py, tileSize, tileSize);
+                continue;
             }
 
-            cell.hp -= state.power;
-            
-            if (cell.hp <= 0) {
-                const def = BLOCK_TYPES[cell.type];
-                state.bag.push(def.value);
-                cell.empty = true;
-                if (r + 1 > state.maxDepth) state.maxDepth = r + 1;
-                showMsg(`獲得礦物！價值 $${def.value}`);
+            const def = BLOCK_BY_ID[cell.id];
+
+            // 計算距離玩家的距離 (戰爭迷霧與雷達探測)
+            const dist = Math.hypot(x - state.player.x, y - state.player.y);
+            const isRevealed = dist <= radarRadius || isAdjacentToEmpty(x, y);
+
+            // 繪製方塊底色
+            ctx.fillStyle = def.color;
+            ctx.fillRect(px, py, tileSize + 0.5, tileSize + 0.5);
+
+            // 繪製方塊邊框與材質細節
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(px + 0.5, py + 0.5, tileSize - 1, tileSize - 1);
+
+            if (def.accent) {
+                ctx.fillStyle = def.accent;
+                ctx.fillRect(px + tileSize * 0.15, py + tileSize * 0.2, tileSize * 0.2, tileSize * 0.15);
+                ctx.fillRect(px + tileSize * 0.6, py + tileSize * 0.65, tileSize * 0.22, tileSize * 0.18);
             }
 
-            renderGrid();
-            updateUI();
-        }
+            // 如果是礦石且在雷達探測或相鄰可視範圍內，繪製閃亮礦脈結晶
+            if (def.isOre && isRevealed) {
+                ctx.fillStyle = def.oreColor;
+                const s = tileSize * 0.22;
+                ctx.fillRect(px + tileSize * 0.25, py + tileSize * 0.25, s, s);
+                ctx.fillRect(px + tileSize * 0.55, py + tileSize * 0.52, s * 1.1, s * 1.1);
+                ctx.fillRect(px + tileSize * 0.32, py + tileSize * 0.62, s * 0.8, s * 0.8);
 
-        function sellAll() {
-            if (state.bag.length === 0) return;
-            const total = state.bag.reduce((a, b) => a + b, 0);
-            state.money += total;
-            state.bag = [];
-            showMsg(`🎉 賣出所有礦物，獲得 $${total}！`);
-            updateUI();
-        }
+                // 高稀有度寶石外框微光
+                if (def.rarity >= 3) {
+                    ctx.strokeStyle = def.oreColor;
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(px + 3, py + 3, tileSize - 6, tileSize - 6);
+                }
+            }
 
-        function upgradePickaxe() {
-            if (state.money >= state.pickCost) {
-                state.money -= state.pickCost;
-                state.power += 1;
-                state.pickCost = Math.floor(state.pickCost * 1.6);
-                showMsg(`⛏️ 鎬子升級！目前威力：${state.power}`);
-                updateUI();
+            // 戰爭迷霧遮罩 (距離太遠且未挖開的深處變暗)
+            if (!isRevealed) {
+                const darkness = Math.min(0.82, (dist - radarRadius) * 0.18);
+                ctx.fillStyle = `rgba(8, 6, 12, ${darkness})`;
+                ctx.fillRect(px, py, tileSize + 0.5, tileSize + 0.5);
+            }
+
+            // 繪製方塊受損裂痕
+            if (cell.hp < cell.maxHp && cell.hp > 0) {
+                const dmgRatio = 1 - cell.hp / cell.maxHp;
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(px + tileSize * 0.2, py + tileSize * 0.2);
+                ctx.lineTo(px + tileSize * (0.2 + 0.6 * dmgRatio), py + tileSize * (0.2 + 0.6 * dmgRatio));
+                if (dmgRatio > 0.5) {
+                    ctx.moveTo(px + tileSize * 0.8, py + tileSize * 0.25);
+                    ctx.lineTo(px + tileSize * 0.3, py + tileSize * 0.75);
+                }
+                ctx.stroke();
             }
         }
+    }
 
-        function upgradeBag() {
-            if (state.money >= state.bagCost) {
-                state.money -= state.bagCost;
-                state.maxBag += 5;
-                state.bagCost = Math.floor(state.bagCost * 1.5);
-                showMsg(`🎒 背包擴充！上限提升至 ${state.maxBag}`);
-                updateUI();
-            }
+    // 繪製玩家礦工角色
+    if (state.player.swingAnim > 0) {
+        state.player.swingAnim = Math.max(0, state.player.swingAnim - 0.12);
+    }
+    drawPixelMiner(
+        (state.player.x + 0.5) * tileSize,
+        (state.player.y + 0.5) * tileSize,
+        tileSize,
+        state.player.facing,
+        state.player.swingAnim
+    );
+
+    // 繪製碎石粒子特效
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vy += 0.015; // 重力
+        pt.life -= 0.04;
+        if (pt.life <= 0) {
+            particles.splice(i, 1);
+            continue;
         }
+        ctx.globalAlpha = pt.life;
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x * tileSize, pt.y * tileSize, pt.size, pt.size);
+    }
+    ctx.globalAlpha = 1.0;
 
-        function resetMine() {
-            initMine();
-            showMsg('🔄 已進入全新的礦坑！');
+    // 繪製浮動得分文字 (+$100 / +1 鑽石)
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 0.025;
+        ft.life -= 0.022;
+        if (ft.life <= 0) {
+            floatingTexts.splice(i, 1);
+            continue;
         }
+        ctx.globalAlpha = ft.life;
+        ctx.font = `bold ${Math.max(12, tileSize * 0.34)}px monospace`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#000';
+        ctx.fillText(ft.text, ft.x * tileSize + 1, ft.y * tileSize + 1);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x * tileSize, ft.y * tileSize);
+    }
+    ctx.globalAlpha = 1.0;
 
-        function showMsg(text) {
-            document.getElementById('msg').innerText = text;
+    ctx.restore();
+    requestAnimationFrame(renderLoop);
+}
+
+// 輔助判斷方塊是否與已挖開的空氣相鄰 (相鄰方塊可見礦脈)
+function isAdjacentToEmpty(x, y) {
+    const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+    for (const [dx, dy] of dirs) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx >= 0 && nx < GRID_COLS && ny >= 0 && ny <= MAX_DEPTH) {
+            if (state.grid[ny][nx].id === BLOCK_TYPES.EMPTY.id) return true;
         }
+    }
+    return false;
+}
 
-        function updateUI() {
-            document.getElementById('money').innerText = state.money;
+// ----------------------------------------------------------------------------
+// 8. 輸入控制綁定 (鍵盤、Canvas 點擊/滑動、虛擬按鈕)
+// ----------------------------------------------------------------------------
+window.addEventListener('keydown', (e) => {
+    // 若有 Modal 開啟中，按 ESC 關閉
+    if (e.key === 'Escape') {
+        document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+        return;
+    }
+    if (document.querySelector('.modal-overlay.active')) return;
+
+    switch (e.key) {
+        case 'ArrowUp': case 'w': case 'W':
+            e.preventDefault(); moveOrDig(0, -1); break;
+        case 'ArrowDown': case 's': case 'S':
+            e.preventDefault(); moveOrDig(0, 1); break;
+        case 'ArrowLeft': case 'a': case 'A':
+            e.preventDefault(); moveOrDig(-1, 0); break;
+        case 'ArrowRight': case 'd': case 'D':
+            e.preventDefault(); moveOrDig(1, 0); break;
+        case 'b': case 'B':
+            useDynamite(); break;
+        case 'e': case 'E':
+            useBattery(); break;
+        case 'r': case 'R':
+            emergencyRecall(); break;
+    }
+});
+
+// Canvas 點擊相鄰格子挖掘 / 滑動手勢支援
+let touchStartX = 0;
+let touchStartY = 0;
+
+canvas.addEventListener('pointerdown', (e) => {
+    touchStartX = e.clientX;
+    touchStartY = e.clientY;
+});
+
+canvas.addEventListener('pointerup', (e) => {
+    const dxPx = e.clientX - touchStartX;
+    const dyPx = e.clientY - touchStartY;
+
+    // 若為明顯滑動手勢
+    if (Math.hypot(dxPx, dyPx) > 28) {
+        if (Math.abs(dxPx) > Math.abs(dyPx)) {
+            moveOrDig(dxPx > 0 ? 1 : -1, 0);
+        } else {
+            moveOrDig(0, dyPx > 0 ? 1 : -1);
+        }
+        return;
+    }
+
+    // 若為點擊格子：判斷點擊位置相對於玩家的方向
+    const rect = canvas.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top + cameraY;
+
+    const targetGridX = Math.floor(clickX / tileSize);
+    const targetGridY = Math.floor(clickY / tileSize);
+
+    // 在地表點擊左側商店或右側出售站
+    if (state.player.y === 0 && targetGridY === 0) {
+        if (targetGridX >= 1 && targetGridX <= 3) {
+            renderShop();
+            document.getElementById('shop-modal').classList.add('active');
+            return;
+        }
+        if (targetGridX >= 9 && targetGridX <= 11) {
+            sellAllOres();
+            return;
+        }
+    }
+
+    const diffX = targetGridX - state.player.x;
+    const diffY = targetGridY - state.player.y;
+
+    if (diffX === 0 && diffY === 0) return;
+
+    if (Math.abs(diffX) >= Math.abs(diffY)) {
+        moveOrDig(diffX > 0 ? 1 : -1, 0);
+    } else {
+        moveOrDig(0, diffY > 0 ? 1 : -1);
+    }
+});
+
+// 虛擬方向鍵 (支援按住連發)
+let dpadInterval = null;
+document.querySelectorAll('.dpad-btn').forEach(btn => {
+    const dir = btn.getAttribute('data-dir');
+    const trigger = () => {
+        if (dir === 'up') moveOrDig(0, -1);
+        if (dir === 'down') moveOrDig(0, 1);
+        if (dir === 'left') moveOrDig(-1, 0);
+        if (dir === 'right') moveOrDig(1, 0);
+    };
+
+    btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        trigger();
+        clearInterval(dpadInterval);
+        dpadInterval = setInterval(trigger, 170);
+    });
+
+    const stopDpad = () => clearInterval(dpadInterval);
+    btn.addEventListener('pointerup', stopDpad);
+    btn.addEventListener('pointerleave', stopDpad);
+    btn.addEventListener('pointercancel', stopDpad);
+});
+
+// 頂部與底部 UI 按鈕綁定
+document.getElementById('btn-sell-all').addEventListener('click', sellAllOres);
+document.getElementById('btn-open-shop').addEventListener('click', () => {
+    renderShop();
+    document.getElementById('shop-modal').classList.add('active');
+});
+document.getElementById('close-shop').addEventListener('click', () => {
+    document.getElementById('shop-modal').classList.remove('active');
+});
+
+document.getElementById('btn-use-dynamite').addEventListener('click', useDynamite);
+document.getElementById('btn-use-battery').addEventListener('click', useBattery);
+document.getElementById('btn-recall').addEventListener('click', emergencyRecall);
+
+document.getElementById('btn-sound').addEventListener('click', (e) => {
+    sfx.muted = !sfx.muted;
+    e.target.textContent = sfx.muted ? '🔇' : '🔊';
+    showToast(sfx.muted ? '🔇 音效已靜音' : '🔊 音效已開啟');
+});
+
+document.getElementById('btn-help').addEventListener('click', () => {
+    document.getElementById('help-modal').classList.add('active');
+});
+document.getElementById('close-help').addEventListener('click', () => {
+    document.getElementById('help-modal').classList.remove('active');
+});
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+    document.getElementById('reset-modal').classList.add('active');
+});
+document.getElementById('close-reset').addEventListener('click', () => {
+    document.getElementById('reset-modal').classList.remove('active');
+});
+document.getElementById('cancel-reset-btn').addEventListener('click', () => {
+    document.getElementById('reset-modal').classList.remove('active');
+});
+document.getElementById('confirm-reset-btn').addEventListener('click', () => {
+    localStorage.removeItem(SAVE_KEY);
+    initNewGame();
+    updateHUD();
+    document.getElementById('reset-modal').classList.remove('active');
+    showToast('🔄 已重置存檔，展開全新的挖礦冒險！');
+});
+
+// ----------------------------------------------------------------------------
+// 9. 遊戲啟動入口
+// ----------------------------------------------------------------------------
+window.onload = function () {
+    if (!loadGame()) {
+        initNewGame();
+    }
+    resizeCanvas();
+    updateHUD();
+    requestAnimationFrame(renderLoop);
+};
+</script>
+</body>
+</html>
